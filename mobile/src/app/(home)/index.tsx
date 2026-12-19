@@ -92,12 +92,7 @@ export default function HomeScreen() {
         {/* Emergency */}
         <Pressable
           style={styles.emergency}
-          onPress={() =>
-            Alert.alert(
-              copy.emergency,
-              copy.emergencyNotice,
-            )
-          }
+          onPress={() => navigation.push('/(home)/emergency')}
           accessibilityRole="button"
           accessibilityLabel={copy.emergency}
         >
