@@ -7,6 +7,7 @@ import { ComplaintScreenHeader } from '@/features/complaints/components/complain
 import { useComplaints, type ComplaintCategory } from '@/features/complaints/context';
 import { SangathColors, TouchTargets } from '@/constants/theme';
 import { useSangathLanguage } from '@/contexts/language-context';
+import { fetchComplaint, isComplaintApiConfigured } from '@/services/complaints-api';
 
 const categoryCopyKeys: Record<ComplaintCategory, string> = {
   pension: 'categoryPension',
@@ -17,11 +18,17 @@ const categoryCopyKeys: Record<ComplaintCategory, string> = {
 
 export default function TrackComplaintScreen() {
   const navigation = useRouter();
-  const { copy } = useSangathLanguage();
+  const { language, copy } = useSangathLanguage();
   const { complaints, findComplaint } = useComplaints();
   const [query, setQuery] = useState('');
   const [searchedId, setSearchedId] = useState('');
-  const complaint = searchedId ? findComplaint(searchedId) : undefined;
+  const [serverComplaint, setServerComplaint] = useState<ReturnType<typeof findComplaint>>();
+  const [searchError, setSearchError] = useState('');
+  const [isSearching, setIsSearching] = useState(false);
+  const complaint = searchedId ? findComplaint(searchedId) ?? serverComplaint : undefined;
+  const notFoundMessage = language === 'hi'
+    ? 'इस ID की डेमो शिकायत नहीं मिली। ID जाँचकर फिर कोशिश करें।'
+    : 'No demo complaint was found for this ID. Check it and try again.';
 
   const openDetails = (complaintId: string) => {
     navigation.push({
@@ -30,9 +37,30 @@ export default function TrackComplaintScreen() {
     });
   };
 
-  const search = () => {
-    if (!query.trim()) return;
-    setSearchedId(query.trim());
+  const search = async () => {
+    const normalizedId = query.trim().toUpperCase();
+    if (!normalizedId || isSearching) return;
+    setSearchedId(normalizedId);
+    setServerComplaint(undefined);
+    setSearchError('');
+
+    const sessionRecord = findComplaint(normalizedId);
+    if (sessionRecord || !isComplaintApiConfigured()) return;
+
+    setIsSearching(true);
+    try {
+      const result = await fetchComplaint(normalizedId);
+      if (result) setServerComplaint(result);
+      else setSearchError(notFoundMessage);
+    } catch {
+      setSearchError(
+        language === 'hi'
+          ? 'Backend से संपर्क नहीं हो सका। Internet और server जाँचें।'
+          : 'Could not reach the backend. Check the connection and server.',
+      );
+    } finally {
+      setIsSearching(false);
+    }
   };
 
   return (
@@ -41,17 +69,23 @@ export default function TrackComplaintScreen() {
         <ComplaintScreenHeader />
         <Text style={styles.eyebrow}>{copy.essentialServices}</Text>
         <Text style={styles.heading}>{copy.trackComplaint}</Text>
-        <Text style={styles.intro}>{copy.trackComplaintIntro}</Text>
+        <Text style={styles.intro}>
+          {language === 'hi'
+            ? 'Backend से मिला ID या इस app session में बना demo ID डालें।'
+            : 'Enter a backend reference ID or a demo ID created in this app session.'}
+        </Text>
 
         <Text style={styles.fieldLabel}>{copy.complaintIdLabel}</Text>
         <TextInput
           accessibilityLabel={copy.complaintIdLabel}
-          placeholder={copy.complaintIdPlaceholder}
+          placeholder={language === 'hi' ? 'उदाहरण: SGT-CMP-…' : 'Example: SGT-CMP-…'}
           placeholderTextColor={SangathColors.muted}
           value={query}
           onChangeText={(value) => {
             setQuery(value);
             setSearchedId('');
+            setServerComplaint(undefined);
+            setSearchError('');
           }}
           autoCapitalize="characters"
           autoCorrect={false}
@@ -61,15 +95,17 @@ export default function TrackComplaintScreen() {
         />
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ disabled: query.trim().length === 0 }}
-          disabled={query.trim().length === 0}
+          accessibilityState={{ disabled: query.trim().length === 0 || isSearching }}
+          disabled={query.trim().length === 0 || isSearching}
           onPress={search}
           style={({ pressed }) => [
             styles.searchButton,
-            query.trim().length === 0 && styles.searchButtonDisabled,
+            (query.trim().length === 0 || isSearching) && styles.searchButtonDisabled,
             pressed && query.trim().length > 0 && styles.pressed,
           ]}>
-          <Text style={styles.searchButtonText}>{copy.findComplaint}</Text>
+          <Text style={styles.searchButtonText}>
+            {isSearching ? (language === 'hi' ? 'खोज रहे हैं…' : 'Searching…') : copy.findComplaint}
+          </Text>
         </Pressable>
 
         {searchedId.length > 0 && (
@@ -79,7 +115,11 @@ export default function TrackComplaintScreen() {
               accessibilityLabel={`${copy.demoReferenceId} ${complaint.id}`}
               onPress={() => openDetails(complaint.id)}
               style={({ pressed }) => [styles.resultCard, pressed && styles.pressed]}>
-              <Text style={styles.resultTitle}>{copy.savedLocally}</Text>
+              <Text style={styles.resultTitle}>
+                {complaint.status === 'demo_received'
+                  ? language === 'hi' ? 'Sangath demo backend में सेव' : 'Saved to Sangath demo backend'
+                  : copy.savedLocally}
+              </Text>
               <Text style={styles.referenceId}>{complaint.id}</Text>
               <Text style={styles.resultDescription}>
                 {copy[categoryCopyKeys[complaint.category] as keyof typeof copy]}
@@ -87,7 +127,7 @@ export default function TrackComplaintScreen() {
             </Pressable>
           ) : (
             <View style={styles.notFoundCard}>
-              <Text style={styles.notFoundText}>{copy.complaintNotFound}</Text>
+              <Text style={styles.notFoundText}>{searchError || notFoundMessage}</Text>
             </View>
           )
         )}

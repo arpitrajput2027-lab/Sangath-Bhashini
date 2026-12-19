@@ -1,0 +1,26 @@
+# Local dependencies and secrets
+.env
+.env.*
+!.env.example
+**/.venv/
+**/venv/
+**/env/
+
+# Python generated files
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local databases and generated artifacts
+*.db
+*.sqlite
+*.sqlite3
+backend/sangath.db
+
+# Editor and operating system files
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini

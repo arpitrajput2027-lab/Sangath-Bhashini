@@ -85,7 +85,7 @@ export default function HomeScreen() {
             title={copy.wellbeing}
             description={copy.wellbeingDescription}
             accessibilityHint={copy.serviceComingSoonHint}
-            onPress={() => showComingSoon(copy.wellbeing)}
+            onPress={() => navigation.push('/(home)/wellbeing')}
           />
         </View>
 

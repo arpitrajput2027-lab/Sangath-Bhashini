@@ -1,4 +1,5 @@
 import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -6,13 +7,45 @@ import { ExternalLink } from '@/components/external-link';
 import { LanguagePicker } from '@/components/language-picker';
 import { SangathColors, TouchTargets } from '@/constants/theme';
 import { useSangathLanguage } from '@/contexts/language-context';
-import { governmentSchemes } from '@/features/schemes/data';
+import { governmentSchemes, type GovernmentScheme } from '@/features/schemes/data';
+import { fetchScheme, isSchemeApiConfigured } from '@/services/schemes-api';
 
 export default function SchemeDetailsScreen() {
   const { schemeId } = useLocalSearchParams<{ schemeId: string }>();
   const navigation = useRouter();
   const { language, copy } = useSangathLanguage();
-  const scheme = governmentSchemes.find((item) => item.id === schemeId);
+  const localScheme = governmentSchemes.find((item) => item.id === schemeId);
+  const [apiScheme, setApiScheme] = useState<GovernmentScheme | null>(null);
+  const [apiError, setApiError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!isSchemeApiConfigured() || !schemeId) {
+      return () => {
+        active = false;
+      };
+    }
+
+    fetchScheme(schemeId)
+      .then((result) => {
+        if (active) {
+          setApiScheme(result);
+          setApiError(false);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setApiScheme(null);
+          setApiError(true);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [schemeId]);
+
+  const scheme = apiScheme ?? localScheme;
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -44,7 +77,15 @@ export default function SchemeDetailsScreen() {
 
             <View style={styles.sourceCard}>
               <Text style={styles.sourceTitle}>{copy.source}</Text>
-              <Text style={styles.sourceNote}>{copy.demoScope}</Text>
+              <Text style={styles.sourceNote}>
+                {apiError
+                  ? language === 'hi'
+                    ? 'सर्वर उपलब्ध नहीं है; स्थानीय सूची दिखाई जा रही है।'
+                    : 'Server unavailable; showing the local catalogue.'
+                  : scheme?.lastVerifiedAt
+                    ? `${language === 'hi' ? 'स्रोत जाँचने की तारीख' : 'Source checked'}: ${scheme.lastVerifiedAt.slice(0, 10)}`
+                    : copy.demoScope}
+              </Text>
               <ExternalLink href={scheme.sourceUrl as Href & string} asChild>
                 <Pressable
                   accessibilityRole="link"

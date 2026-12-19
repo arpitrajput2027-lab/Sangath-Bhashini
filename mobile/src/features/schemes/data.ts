@@ -12,6 +12,7 @@ export type GovernmentScheme = {
   application: LocalizedText;
   sourceName: string;
   sourceUrl: string;
+  lastVerifiedAt?: string;
 };
 
 export const governmentSchemes: GovernmentScheme[] = [

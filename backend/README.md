@@ -22,9 +22,11 @@ The default database is SQLite at `backend/sangath.db`. Override it with `DATABA
 - `GET /api/v1/schemes?q=pension` searches English and Hindi scheme names and descriptions.
 - `GET /api/v1/schemes?region=Maharashtra` filters by region.
 - `GET /api/v1/schemes/{scheme_id}` returns scheme details and its official source link.
+- `POST /api/v1/complaints` creates a record in the Sangath demo database.
+- `GET /api/v1/complaints/{complaint_id}` retrieves a record by its generated reference ID.
 - `/docs` provides the generated OpenAPI interface.
 - `/openapi.json` serves the OpenAPI schema.
 
-The scheme API currently searches two reviewed starter records sourced from myScheme listings. It does not scrape that portal or refresh records automatically. The complaint table is only a schema foundation; no complaint API is connected yet. The mobile app uses `EXPO_PUBLIC_API_URL` when configured and falls back to its local catalogue if the backend cannot be reached.
+The scheme API currently searches two reviewed starter records sourced from myScheme listings. It does not scrape that portal or refresh records automatically. Complaints are stored in the local demo database and are not submitted to a government department. The mobile app keeps its recent-complaint list in memory for the current session; records can be retrieved by reference ID. The mobile app uses `EXPO_PUBLIC_API_URL` when configured and falls back to its local demo behavior if the backend cannot be reached.
 
 Development table creation uses SQLAlchemy `create_all`; add database migrations before production use. Never commit `.env` files or place service credentials in the mobile app. Error responses omit submitted values, and logs should not include complaint contents or other personal data.

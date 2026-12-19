@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createComplaintRequest } from '@/services/complaints-api';
 
 export const complaintCategoryKeys = [
   'pension',
@@ -13,12 +14,14 @@ export type ComplaintRecord = {
   id: string;
   category: ComplaintCategory;
   description: string;
+  status: string;
   createdAt: string;
+  updatedAt: string;
 };
 
 type ComplaintContextValue = {
   complaints: ComplaintRecord[];
-  createComplaint: (category: ComplaintCategory, description: string) => ComplaintRecord;
+  createComplaint: (category: ComplaintCategory, description: string) => Promise<ComplaintRecord>;
   findComplaint: (id: string) => ComplaintRecord | undefined;
 };
 
@@ -28,12 +31,16 @@ export function ComplaintProvider({ children }: { children: ReactNode }) {
   const [complaints, setComplaints] = useState<ComplaintRecord[]>([]);
 
   const createComplaint = useCallback(
-    (category: ComplaintCategory, description: string) => {
-      const record: ComplaintRecord = {
-        id: `SGT-DEMO-${Date.now().toString(36).toUpperCase()}`,
+    async (category: ComplaintCategory, description: string) => {
+      const remoteRecord = await createComplaintRequest(category, description.trim());
+      const now = new Date().toISOString();
+      const record: ComplaintRecord = remoteRecord ?? {
+        id: `SGT-DEMO-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
         category,
         description: description.trim(),
-        createdAt: new Date().toISOString(),
+        status: 'session_demo',
+        createdAt: now,
+        updatedAt: now,
       };
       setComplaints((current) => [record, ...current]);
       return record;

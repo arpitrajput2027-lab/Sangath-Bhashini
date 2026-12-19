@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LanguagePicker } from '@/components/language-picker';
@@ -8,20 +8,80 @@ import { ServiceCard } from '@/components/service-card';
 import { SangathColors, TouchTargets } from '@/constants/theme';
 import { useSangathLanguage } from '@/contexts/language-context';
 import { governmentSchemes } from '@/features/schemes/data';
+import { fetchSchemes, isSchemeApiConfigured } from '@/services/schemes-api';
 
 export default function GovernmentSchemesScreen() {
   const navigation = useRouter();
   const { language, copy } = useSangathLanguage();
   const [query, setQuery] = useState('');
+  const [region, setRegion] = useState<string | null>(null);
+  const [apiSchemes, setApiSchemes] = useState<typeof governmentSchemes | null>(null);
+  const [apiError, setApiError] = useState(false);
+  const [apiLoading, setApiLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(async () => {
+      if (!isSchemeApiConfigured()) {
+        setApiSchemes(null);
+        setApiError(false);
+        setApiLoading(false);
+        return;
+      }
+
+      setApiLoading(true);
+      try {
+        const result = await fetchSchemes(query, region);
+        if (active) {
+          setApiSchemes(result);
+          setApiError(false);
+        }
+      } catch {
+        if (active) {
+          setApiSchemes(null);
+          setApiError(true);
+        }
+      } finally {
+        if (active) setApiLoading(false);
+      }
+    }, 250);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [query, region]);
 
   const filteredSchemes = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
-    return governmentSchemes.filter((scheme) =>
-      `${scheme.title[language]} ${scheme.region[language]} ${scheme.summary[language]}`
+    return (apiSchemes ?? governmentSchemes).filter((scheme) => {
+      const matchesText = `${scheme.title[language]} ${scheme.region[language]} ${scheme.summary[language]}`
         .toLocaleLowerCase()
-        .includes(normalizedQuery),
-    );
-  }, [language, query]);
+        .includes(normalizedQuery);
+      const matchesRegion = !region || scheme.region.en === region;
+      return matchesText && matchesRegion;
+    });
+  }, [apiSchemes, language, query, region]);
+
+  const regionOptions = [
+    { value: null, label: language === 'hi' ? 'सभी क्षेत्र' : 'All regions' },
+    { value: 'Central Government', label: language === 'hi' ? 'केंद्र सरकार' : 'Central Government' },
+    { value: 'Maharashtra', label: language === 'hi' ? 'महाराष्ट्र' : 'Maharashtra' },
+  ];
+
+  const catalogueMessage = apiError
+    ? language === 'hi'
+      ? 'सर्वर उपलब्ध नहीं है; स्थानीय डेमो सूची दिखाई जा रही है।'
+      : 'Server unavailable; showing the local demo catalogue.'
+    : apiLoading
+      ? language === 'hi'
+        ? 'योजनाएँ लोड हो रही हैं…'
+        : 'Loading schemes…'
+      : apiSchemes
+        ? language === 'hi'
+          ? 'Sangath backend की सूची। आवेदन से पहले आधिकारिक स्रोत जाँचें।'
+          : 'Sangath backend catalogue. Verify the official source before applying.'
+        : copy.demoScope;
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -32,6 +92,7 @@ export default function GovernmentSchemesScreen() {
         </View>
         <Text style={styles.heading}>{copy.schemes}</Text>
         <Text style={styles.intro}>{copy.schemesIntro}</Text>
+        <Text accessibilityRole="text" style={styles.sourceNote}>{catalogueMessage}</Text>
         <TextInput
           accessibilityLabel={copy.searchSchemes}
           placeholder={copy.searchSchemes}
@@ -42,6 +103,27 @@ export default function GovernmentSchemesScreen() {
           style={styles.searchInput}
           clearButtonMode="while-editing"
         />
+
+        <Text style={styles.filterLabel}>
+          {language === 'hi' ? 'क्षेत्र के अनुसार फ़िल्टर करें' : 'Filter by region'}
+        </Text>
+        <View style={styles.filterList}>
+          {regionOptions.map((option) => {
+            const selected = region === option.value;
+            return (
+              <Pressable
+                key={option.value ?? 'all'}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                onPress={() => setRegion(option.value)}
+                style={[styles.filterChip, selected && styles.filterChipSelected]}>
+                <Text style={[styles.filterChipText, selected && styles.filterChipTextSelected]}>
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
 
         <Text style={styles.sectionHeading}>{copy.availableServices}</Text>
         {filteredSchemes.length > 0 ? (
@@ -115,6 +197,11 @@ const styles = StyleSheet.create({
     fontSize: 17,
     lineHeight: 25,
   },
+  sourceNote: {
+    color: SangathColors.muted,
+    fontSize: 14,
+    lineHeight: 20,
+  },
   searchInput: {
     minHeight: TouchTargets.comfortable,
     paddingHorizontal: 16,
@@ -124,6 +211,39 @@ const styles = StyleSheet.create({
     backgroundColor: SangathColors.surface,
     color: SangathColors.ink,
     fontSize: 17,
+  },
+  filterLabel: {
+    color: SangathColors.ink,
+    fontSize: 16,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  filterList: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  filterChip: {
+    minHeight: TouchTargets.minimum,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: SangathColors.border,
+    backgroundColor: SangathColors.surface,
+  },
+  filterChipSelected: {
+    borderColor: SangathColors.primary,
+    backgroundColor: SangathColors.primaryTint,
+  },
+  filterChipText: {
+    color: SangathColors.ink,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  filterChipTextSelected: {
+    color: SangathColors.primary,
+    fontWeight: '800',
   },
   sectionHeading: {
     marginTop: 4,

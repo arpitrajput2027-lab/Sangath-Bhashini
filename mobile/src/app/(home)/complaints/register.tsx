@@ -11,6 +11,7 @@ import {
 } from '@/features/complaints/context';
 import { SangathColors, TouchTargets } from '@/constants/theme';
 import { useSangathLanguage } from '@/contexts/language-context';
+import { isComplaintApiConfigured } from '@/services/complaints-api';
 
 const categoryCopyKeys: Record<ComplaintCategory, string> = {
   pension: 'categoryPension',
@@ -23,20 +24,34 @@ const maxDescriptionLength = 1000;
 
 export default function RegisterComplaintScreen() {
   const navigation = useRouter();
-  const { copy } = useSangathLanguage();
+  const { language, copy } = useSangathLanguage();
   const { createComplaint } = useComplaints();
   const [category, setCategory] = useState<ComplaintCategory | null>(null);
   const [description, setDescription] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const canSave = category !== null && description.trim().length > 0;
 
-  const saveDemoComplaint = () => {
-    if (!category || !description.trim()) return;
+  const saveDemoComplaint = async () => {
+    if (!category || !description.trim() || isSaving) return;
 
-    const complaint = createComplaint(category, description);
-    navigation.push({
-      pathname: '/(home)/complaints/[complaintId]',
-      params: { complaintId: complaint.id },
-    });
+    setIsSaving(true);
+    setSaveError('');
+    try {
+      const complaint = await createComplaint(category, description);
+      navigation.push({
+        pathname: '/(home)/complaints/[complaintId]',
+        params: { complaintId: complaint.id },
+      });
+    } catch {
+      setSaveError(
+        language === 'hi'
+          ? 'शिकायत backend में सेव नहीं हो सकी। Internet और server जाँचकर फिर कोशिश करें।'
+          : 'The complaint could not be saved to the backend. Check the connection and server, then try again.',
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -96,20 +111,32 @@ export default function RegisterComplaintScreen() {
         />
 
         <View style={styles.notice}>
-          <Text style={styles.noticeText}>{copy.complaintSessionNotice}</Text>
+          <Text style={styles.noticeText}>
+            {isComplaintApiConfigured()
+              ? language === 'hi'
+                ? 'यह विवरण Sangath के demo backend की local database में सेव होगा। इसे किसी सरकारी विभाग को नहीं भेजा जाएगा।'
+                : 'This description will be saved in Sangath’s local demo database. It will not be sent to a government department.'
+              : copy.complaintSessionNotice}
+          </Text>
         </View>
+
+        {saveError ? <Text accessibilityRole="alert" style={styles.errorText}>{saveError}</Text> : null}
 
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ disabled: !canSave }}
-          disabled={!canSave}
+          accessibilityState={{ disabled: !canSave || isSaving }}
+          disabled={!canSave || isSaving}
           onPress={saveDemoComplaint}
           style={({ pressed }) => [
             styles.submitButton,
-            !canSave && styles.submitButtonDisabled,
-            pressed && canSave && styles.pressed,
+            (!canSave || isSaving) && styles.submitButtonDisabled,
+            pressed && canSave && !isSaving && styles.pressed,
           ]}>
-          <Text style={styles.submitText}>{copy.submitDemoComplaint}</Text>
+          <Text style={styles.submitText}>
+            {isSaving
+              ? language === 'hi' ? 'सेव हो रहा है…' : 'Saving…'
+              : copy.submitDemoComplaint}
+          </Text>
         </Pressable>
       </ScrollView>
     </SafeAreaView>
@@ -211,6 +238,12 @@ const styles = StyleSheet.create({
     color: SangathColors.muted,
     fontSize: 14,
     lineHeight: 20,
+  },
+  errorText: {
+    color: '#A12A21',
+    fontSize: 15,
+    lineHeight: 22,
+    fontWeight: '700',
   },
   descriptionInput: {
     minHeight: 150,

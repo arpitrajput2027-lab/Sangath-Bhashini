@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,6 +7,7 @@ import { ComplaintScreenHeader } from '@/features/complaints/components/complain
 import { useComplaints, type ComplaintCategory } from '@/features/complaints/context';
 import { SangathColors, TouchTargets } from '@/constants/theme';
 import { useSangathLanguage } from '@/contexts/language-context';
+import { fetchComplaint, isComplaintApiConfigured } from '@/services/complaints-api';
 
 const categoryCopyKeys: Record<ComplaintCategory, string> = {
   pension: 'categoryPension',
@@ -19,7 +21,33 @@ export default function ComplaintDetailsScreen() {
   const { complaintId } = useLocalSearchParams<{ complaintId: string }>();
   const { language, copy } = useSangathLanguage();
   const { findComplaint } = useComplaints();
-  const complaint = complaintId ? findComplaint(complaintId) : undefined;
+  const localComplaint = complaintId ? findComplaint(complaintId) : undefined;
+  const [serverComplaint, setServerComplaint] = useState<ReturnType<typeof findComplaint>>();
+  const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const complaint = localComplaint ?? serverComplaint;
+
+  useEffect(() => {
+    let active = true;
+    if (!complaintId || localComplaint || !isComplaintApiConfigured()) return () => { active = false; };
+
+    setIsLoading(true);
+    fetchComplaint(complaintId)
+      .then((result) => {
+        if (active) {
+          setServerComplaint(result ?? undefined);
+          setLoadError(false);
+        }
+      })
+      .catch(() => {
+        if (active) setLoadError(true);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [complaintId, localComplaint]);
 
   const savedAt = complaint
     ? new Date(complaint.createdAt).toLocaleString(language === 'hi' ? 'hi-IN' : 'en-IN')
@@ -39,7 +67,13 @@ export default function ComplaintDetailsScreen() {
               <Text selectable style={styles.referenceId}>
                 {complaint.id}
               </Text>
-              <Text style={styles.savedStatus}>{copy.savedLocally}</Text>
+              <Text style={styles.savedStatus}>
+                {complaint.status === 'demo_received'
+                  ? language === 'hi'
+                    ? 'Sangath demo backend में प्राप्त (केवल डेमो)'
+                    : 'Received by Sangath demo backend (demo only)'
+                  : copy.savedLocally}
+              </Text>
             </View>
 
             <InfoRow
@@ -62,8 +96,18 @@ export default function ComplaintDetailsScreen() {
           </>
         ) : (
           <View style={styles.missingCard}>
-            <Text style={styles.heading}>{copy.complaintNotFound}</Text>
-            <Text style={styles.missingText}>{copy.noSessionComplaints}</Text>
+            <Text style={styles.heading}>
+              {isLoading
+                ? language === 'hi' ? 'शिकायत खोज रहे हैं…' : 'Loading complaint…'
+                : copy.complaintNotFound}
+            </Text>
+            <Text style={styles.missingText}>
+              {loadError
+                ? language === 'hi'
+                  ? 'Backend से संपर्क नहीं हो सका। Internet और server जाँचें।'
+                  : 'Could not reach the backend. Check the connection and server.'
+                : copy.noSessionComplaints}
+            </Text>
             <Pressable
               accessibilityRole="button"
               onPress={() => navigation.replace('/(home)/complaints/track')}
