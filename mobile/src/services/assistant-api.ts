@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { File, Paths } from 'expo-file-system';
+import { File, Paths, UploadType } from 'expo-file-system';
 import { fetch as expoFetch } from 'expo/fetch';
 
 import { apiBaseUrl } from '@/services/api-config';
@@ -28,6 +28,20 @@ async function readJson<T>(response: JsonResponseLike): Promise<T> {
   return body as T;
 }
 
+function parseUploadJson<T>(status: number, rawBody: string): T {
+  let body: Record<string, unknown> = {};
+  try {
+    body = JSON.parse(rawBody) as Record<string, unknown>;
+  } catch {
+    body = {};
+  }
+  if (status < 200 || status >= 300) {
+    const detail = typeof body.detail === 'string' ? body.detail : 'The Sangath API could not complete this request.';
+    throw new Error(detail);
+  }
+  return body as T;
+}
+
 export async function prepareAssistantMessage(
   message: string,
   language: 'en' | 'hi',
@@ -45,46 +59,59 @@ export async function prepareAssistantVoice(
   uri: string,
   language: 'en' | 'hi',
 ): Promise<PreparedAssistantRequest> {
-  const form = new FormData();
-  form.append('language', language);
+  const url = `${requireApiBaseUrl()}/assistant/voice/prepare`;
   const extension = uri.split('?')[0].split('.').pop()?.toLowerCase() ?? 'wav';
-  const filename = `recording.${extension}`;
+  const mimeType = extension === 'wav' ? 'audio/wav' : extension === 'webm' ? 'audio/webm' : 'audio/m4a';
+
   if (Platform.OS === 'web') {
+    const form = new FormData();
+    form.append('language', language);
     const blob = await (await fetch(uri)).blob();
-    form.append('file', blob, filename);
-  } else {
-    const file = new File(uri);
-    form.append('file', file, filename);
+    form.append('file', blob, `recording.${extension}`);
+    const response = await fetch(url, { method: 'POST', body: form });
+    return readJson<PreparedAssistantRequest>(response);
   }
-  const response = await httpFetch(`${requireApiBaseUrl()}/assistant/voice/prepare`, {
-    method: 'POST',
-    body: form,
+
+  const file = new File(uri);
+  const uploadResult = await file.upload(url, {
+    httpMethod: 'POST',
+    uploadType: UploadType.MULTIPART,
+    fieldName: 'file',
+    mimeType,
+    parameters: { language },
   });
-  return readJson<PreparedAssistantRequest>(response);
+  return parseUploadJson<PreparedAssistantRequest>(uploadResult.status, uploadResult.body);
 }
 
 export async function prepareAssistantDocument(
-  uri: string,
+  source: File | string,
   name: string,
-  _mimeType: string,
+  mimeType: string,
   language: 'en' | 'hi',
   question = '',
 ): Promise<PreparedAssistantRequest> {
-  const form = new FormData();
-  form.append('language', language);
-  form.append('question', question);
+  const url = `${requireApiBaseUrl()}/assistant/document/prepare`;
+
   if (Platform.OS === 'web') {
+    const uri = typeof source === 'string' ? source : source.uri;
+    const form = new FormData();
+    form.append('language', language);
+    form.append('question', question);
     const blob = await (await fetch(uri)).blob();
     form.append('file', blob, name);
-  } else {
-    const file = new File(uri);
-    form.append('file', file, name);
+    const response = await fetch(url, { method: 'POST', body: form });
+    return readJson<PreparedAssistantRequest>(response);
   }
-  const response = await httpFetch(`${requireApiBaseUrl()}/assistant/document/prepare`, {
-    method: 'POST',
-    body: form,
+
+  const file = typeof source === 'string' ? new File(source) : source;
+  const uploadResult = await file.upload(url, {
+    httpMethod: 'POST',
+    uploadType: UploadType.MULTIPART,
+    fieldName: 'file',
+    mimeType,
+    parameters: { language, question },
   });
-  return readJson<PreparedAssistantRequest>(response);
+  return parseUploadJson<PreparedAssistantRequest>(uploadResult.status, uploadResult.body);
 }
 
 export async function synthesizeAssistantSpeech(

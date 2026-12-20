@@ -178,6 +178,8 @@ const copy = {
 type LanguageContextValue = {
   language: Language;
   setLanguage: (language: Language) => void;
+  voiceConsentGranted: boolean;
+  setVoiceConsentGranted: (granted: boolean) => void;
   copy: (typeof copy)[Language];
 };
 
@@ -185,9 +187,10 @@ const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 export function SangathLanguageProvider({ children }: { children: ReactNode }) {
   const [language, setLanguage] = useState<Language>('en');
+  const [voiceConsentGranted, setVoiceConsentGranted] = useState(false);
   const value = useMemo(
-    () => ({ language, setLanguage, copy: copy[language] }),
-    [language],
+    () => ({ language, setLanguage, voiceConsentGranted, setVoiceConsentGranted, copy: copy[language] }),
+    [language, voiceConsentGranted],
   );
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;

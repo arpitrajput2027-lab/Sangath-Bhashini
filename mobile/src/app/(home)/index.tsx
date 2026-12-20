@@ -38,7 +38,7 @@ export default function HomeScreen() {
         {/* Voice Assistant */}
         <Pressable
           style={styles.voiceCard}
-          onPress={() => navigation.push('/(home)/assistant')}
+          onPress={() => navigation.push({ pathname: '/(home)/assistant', params: { autoStart: '1' } })}
           accessibilityRole="button"
           accessibilityLabel={`${copy.voiceTitle}, voice assistant`}
         >
