@@ -6,7 +6,6 @@ Sangath is a Hindi/English mobile assistant for older adults. The current MVP co
 
 <table>
   <tr>
-width="220"></td>
     <td><img src="Demo%20Images/img_02.jpeg" alt="Sangath demo screenshot 2" width="220"></td>
     <td><img src="Demo%20Images/img_03.jpeg" alt="Sangath demo screenshot 3" width="220"></td>
   </tr>
