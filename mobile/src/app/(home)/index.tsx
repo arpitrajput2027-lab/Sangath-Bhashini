@@ -10,7 +10,7 @@ import { useSangathLanguage } from '@/contexts/language-context';
 
 export default function HomeScreen() {
   const navigation = useRouter();
-  const { copy } = useSangathLanguage();
+  const { copy, language } = useSangathLanguage();
   const showComingSoon = (feature: string) => {
     Alert.alert(feature, copy.comingSoon);
   };
@@ -38,17 +38,17 @@ export default function HomeScreen() {
         {/* Voice Assistant */}
         <Pressable
           style={styles.voiceCard}
-          onPress={() => showComingSoon(copy.voiceTitle)}
+          onPress={() => navigation.push('/(home)/assistant')}
           accessibilityRole="button"
           accessibilityLabel={`${copy.voiceTitle}, voice assistant`}
         >
           <Text style={styles.mic}>🎙️</Text>
           <Text style={styles.voiceTitle}>{copy.voiceTitle}</Text>
           <Text style={styles.voiceSubtitle}>
-            {copy.voiceSubtitle}
+            {language === 'hi' ? 'बोलकर या लिखकर पूछें' : 'Speak or type a question'}
           </Text>
           <View style={styles.voiceButton}>
-            <Text style={styles.voiceButtonText}>{copy.tapToSpeak}</Text>
+            <Text style={styles.voiceButtonText}>{language === 'hi' ? 'बोलकर पूछें' : copy.tapToSpeak}</Text>
           </View>
         </Pressable>
 

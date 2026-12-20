@@ -24,3 +24,20 @@ backend/sangath.db
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Temporary demo environments
+**/.venv-*/
+service id.py
+t2.py
+t3.py 
+test.py 
+
+PPT.md 
+l.md 
+
+
+# Local BHASHINI test audio (may contain personal voice samples)
+backend/female.mp3
+backend/male.mp3
+backend/input_en_16k*.wav
+backend/output_hi.wav

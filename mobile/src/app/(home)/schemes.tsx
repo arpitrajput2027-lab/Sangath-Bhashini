@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Speech from 'expo-speech';
+import { useAudioPlayer } from 'expo-audio';
 
 import { LanguagePicker } from '@/components/language-picker';
 import { ServiceCard } from '@/components/service-card';
@@ -9,15 +11,20 @@ import { SangathColors, TouchTargets } from '@/constants/theme';
 import { useSangathLanguage } from '@/contexts/language-context';
 import { governmentSchemes } from '@/features/schemes/data';
 import { fetchSchemes, isSchemeApiConfigured } from '@/services/schemes-api';
+import { synthesizeAssistantSpeech } from '@/services/assistant-api';
 
 export default function GovernmentSchemesScreen() {
   const navigation = useRouter();
+  const params = useLocalSearchParams<{ speak?: string }>();
   const { language, copy } = useSangathLanguage();
+  const speechPlayer = useAudioPlayer(null);
   const [query, setQuery] = useState('');
   const [region, setRegion] = useState<string | null>(null);
   const [apiSchemes, setApiSchemes] = useState<typeof governmentSchemes | null>(null);
   const [apiError, setApiError] = useState(false);
   const [apiLoading, setApiLoading] = useState(false);
+  const hasSpoken = useRef(false);
+
 
   useEffect(() => {
     let active = true;
@@ -52,6 +59,23 @@ export default function GovernmentSchemesScreen() {
     };
   }, [query, region]);
 
+  useEffect(() => {
+    if (params.speak !== '1' || hasSpoken.current || apiLoading) return;
+    hasSpoken.current = true;
+    const shown = apiSchemes ?? governmentSchemes;
+    const titles = shown.map((scheme) => scheme.title[language]).join(', ');
+    const announcement = language === 'hi'
+      ? `संगत की छोटी डेमो सूची में ये योजनाएँ हैं: ${titles}। यह लाइव सरकारी खोज नहीं है; आवेदन से पहले आधिकारिक स्रोत पर जानकारी जाँचें।`
+      : `Sangath's small curated demo catalogue shows ${shown.length} schemes: ${titles}. This is not a live government search; please check the official source before applying.`;
+    if (Platform.OS === 'web') {
+      Speech.speak(announcement, { language: language === 'hi' ? 'hi-IN' : 'en-IN' });
+    } else {
+      void synthesizeAssistantSpeech(announcement, language)
+        .then((uri) => { speechPlayer.replace(uri); speechPlayer.play(); })
+        .catch(() => Speech.speak(announcement, { language: language === 'hi' ? 'hi-IN' : 'en-IN' }));
+    }
+  }, [apiLoading, apiSchemes, language, params.speak, speechPlayer]);
+
   const filteredSchemes = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
     return (apiSchemes ?? governmentSchemes).filter((scheme) => {
@@ -79,8 +103,8 @@ export default function GovernmentSchemesScreen() {
         : 'Loading schemes…'
       : apiSchemes
         ? language === 'hi'
-          ? 'Sangath backend की सूची। आवेदन से पहले आधिकारिक स्रोत जाँचें।'
-          : 'Sangath backend catalogue. Verify the official source before applying.'
+          ? 'Sangath backend की छोटी डेमो सूची (लाइव सरकारी खोज नहीं)। आवेदन से पहले आधिकारिक स्रोत जाँचें।'
+          : 'Curated demo catalogue from Sangath backend (not a live government search). Verify the official source before applying.'
         : copy.demoScope;
 
   return (
