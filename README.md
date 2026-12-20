@@ -1,6 +1,21 @@
-﻿# Sangath
+﻿# Sangath (Bhashini Hackathon)
 
 Sangath is a Hindi/English mobile assistant for older adults. The current MVP combines an Expo app with a FastAPI backend for assistant requests, a small seeded scheme catalogue, and demo complaint records.
+
+## Demo Screenshots
+
+<table>
+  <tr>
+    <td><img src="Demo%20Images/img_01.jpeg" alt="Sangath demo screenshot 1" width="220"></td>
+    <td><img src="Demo%20Images/img_02.jpeg" alt="Sangath demo screenshot 2" width="220"></td>
+    <td><img src="Demo%20Images/img_03.jpeg" alt="Sangath demo screenshot 3" width="220"></td>
+  </tr>
+  <tr>
+    <td><img src="Demo%20Images/img_04.jpeg" alt="Sangath demo screenshot 4" width="220"></td>
+    <td><img src="Demo%20Images/img_05.jpeg" alt="Sangath demo screenshot 5" width="220"></td>
+    <td><img src="Demo%20Images/img_06.jpeg" alt="Sangath demo screenshot 6" width="220"></td>
+  </tr>
+</table>
 
 ## Run locally (Windows PowerShell)
 
@@ -56,14 +71,3 @@ The scheme catalogue is seeded local data with official source links; it is not 
 - `docs/` — project notes and architecture documents
 
 See [mobile/README.md](mobile/README.md) and [backend/README.md](backend/README.md) for component setup and request flows.
-
-## Demo media
-
-Add your two screenshots and short video under `docs/media/`, then uncomment and update these links:
-
-<!--
-![Sangath home screen](docs/media/home-screen.png)
-![Sangath assistant screen](docs/media/assistant-screen.png)
-
-[Watch the short demo](docs/media/sangath-demo.mp4)
--->
